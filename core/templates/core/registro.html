@@ -1,0 +1,88 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro - Banco de Alimentos</title>
+    <link rel="stylesheet" href="{% static 'css/estilos.css' %}">
+</head>
+<body>
+    <div class="login-container">
+        <h2>Crear Cuenta</h2>
+        <p>Regístrate como Representante o Almacenista</p>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }} alerta-error" role="alert">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <form method="post" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn.dataset.enviado) { return false; } btn.dataset.enviado = '1'; btn.disabled = true; btn.textContent = 'Registrando...';">
+            {% csrf_token %}
+            <div class="campo">
+                <label for="id_username">Usuario</label>
+                <input
+                    id="id_username"
+                    type="text"
+                    name="username"
+                    required
+                    autofocus
+                    minlength="4"
+                    maxlength="30"
+                    pattern="[A-Za-z0-9_.-]+"
+                    title="Mínimo 4 caracteres: letras, números, punto, guion o guion bajo (sin repetir el mismo carácter)."
+                    placeholder="Ej. LuisPerez (mínimo 4 caracteres)"
+                >
+            </div>
+
+            <div class="campo">
+                <label for="id_rol">Rol</label>
+                <select id="id_rol" name="rol" required>
+                    <option value="" selected disabled>Selecciona tu rol</option>
+                    <option value="Representante">Representante</option>
+                    <option value="Almacenista">Almacenista</option>
+                </select>
+            </div>
+
+            <div class="campo">
+                <label for="id_password">Contraseña</label>
+                <input
+                    id="id_password"
+                    type="password"
+                    name="password"
+                    required
+                    minlength="8"
+                    maxlength="128"
+                    title="Mínimo 8 caracteres, combinando letras con números o símbolos."
+                    placeholder="Mínimo 8 caracteres (letras y números/símbolos)"
+                >
+            </div>
+
+            <div class="campo">
+                <label for="id_password_confirm">Confirmar contraseña</label>
+                <input
+                    id="id_password_confirm"
+                    type="password"
+                    name="password_confirm"
+                    required
+                    minlength="8"
+                    maxlength="128"
+                    placeholder="Repite tu contraseña"
+                >
+            </div>
+
+            <button type="submit" class="btn-principal">Registrarme</button>
+
+            <p style="margin-top: 14px; text-align: center; font-size: 0.9rem;">
+                ¿Ya tienes cuenta?
+                <a href="{% url 'login' %}" style="color: #6d5999; font-weight: 600; text-decoration: none;">
+                    Inicia sesión
+                </a>
+            </p>
+        </form>
+    </div>
+</body>
+</html>

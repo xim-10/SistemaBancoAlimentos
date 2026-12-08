@@ -1,0 +1,103 @@
+{% extends "core/base.html" %}
+{% block content %}
+<div class="alert alert-success border-0 shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+        <h4 class="alert-heading fw-bold mb-1">Rank del banco</h4>
+        <p class="mb-0">Bienvenido, {{ nombre }}. Observa lo mas destacado de cada tabla</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'admin_dashboard' %}" class="btn btn-success btn-sm fw-semibold">regresar</a>
+    </div>
+</div>
+
+<div class="row g-3 mt-2">
+    <!-- RANKING DE DONANTES -->
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 p-3 h-100">
+            <h6 class="fw-bold text-success mb-2">Donantes con mas donaciones</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Lugar</th>
+                            <th>Donante</th>
+                            <th>Lotes</th>
+                            <th>Unidades</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in rank_donantes %}
+                        <tr>
+                            <td><span class="badge bg-success">#{{ d.Posicion }}</span></td>
+                            <td class="fw-semibold">{{ d.Nombre }}</td>
+                            <td>{{ d.TotalLotes }}</td>
+                            <td>{{ d.TotalUnidades }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-muted text-center">Sin datos aun.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- RANKING DE ORGANIZACIONES -->
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 p-3 h-100">
+            <h6 class="fw-bold text-success mb-2">Organizaciones con mas solicitudes</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Lugar</th>
+                            <th>Organización</th>
+                            <th>Zona</th>
+                            <th>Solicitudes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for o in rank_organizaciones %}
+                        <tr>
+                            <td><span class="badge bg-success">#{{ o.Posicion }}</span></td>
+                            <td class="fw-semibold">{{ o.Nombre }}</td>
+                            <td>{{ o.Zona }}</td>
+                            <td>{{ o.TotalSolicitudes }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-muted text-center">Sin organizaciones aun.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- RANKING DE ALIMENTOS -->
+<div class="card shadow-sm border-0 p-3 mt-3">
+    <h6 class="fw-bold text-success mb-2">alimentos con mas salidas</h6>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Lugar</th>
+                    <th>Alimento</th>
+                    <th>Total Surtido</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in rank_alimentos %}
+                <tr>
+                    <td><span class="badge bg-success">#{{ a.Posicion }}</span></td>
+                    <td class="fw-semibold">{{ a.Alimento }}</td>
+                    <td>{{ a.TotalSurtido }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3" class="text-muted text-center">aun no hay salidas.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

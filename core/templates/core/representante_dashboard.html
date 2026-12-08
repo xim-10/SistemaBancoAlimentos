@@ -1,0 +1,334 @@
+{% extends "core/base.html" %}
+
+{% block title %}Panel de Representante - Banco de Alimentos{% endblock %}
+
+{% block content %}
+<style>
+    .tabla-scroll {
+        max-height: 360px;
+        overflow-y: auto;
+        overflow-x: auto;
+        border-radius: 10px;
+    }
+
+    .tabla-scroll thead th {
+        position: sticky;
+        top: 0;
+        background-color: #f3eef8;
+        z-index: 2;
+    }
+
+    .rep-mensaje-exito {
+        background-color: #e8f7ee;
+        border-color: #b7e4c7;
+        color: #1b4332;
+    }
+
+    .rep-mensaje-alerta {
+        background-color: #fff8e6;
+        border-color: #ffe08a;
+        color: #664d03;
+    }
+
+    .rep-mensaje-error {
+        background-color: #fdecea;
+        border-color: #f5c2c7;
+        color: #842029;
+    }
+
+    .fila-alimento-compacta {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .fila-alimento-compacta select[name="alimento"] {
+        flex: 1.3;
+        min-width: 0;
+    }
+
+    .fila-alimento-compacta input[name="alimento_otro"] {
+        flex: 1.2;
+        min-width: 0;
+    }
+
+    .fila-alimento-compacta select[name="unidad_otra"] {
+        flex: 0 0 88px;
+        width: 88px;
+        padding-left: 8px;
+        padding-right: 6px;
+    }
+
+    .ayuda-cantidad {
+        display: block;
+        margin-top: 5px;
+        font-size: 0.82rem;
+        color: #5a4b73;
+    }
+
+    .ayuda-cantidad.bloqueo-activo {
+        color: #842029;
+        font-weight: 600;
+    }
+</style>
+
+<div class="rep-banner">
+    <div>
+        <h4 class="rep-titulo">Panel de Representante</h4>
+        <p class="rep-bienvenida">Bienvenido, {{ nombre }}. Captura solicitudes de alimentos.</p>
+    </div>
+</div>
+
+{% if messages %}
+    <div class="rep-mensajes">
+        {% for message in messages %}
+            <div class="rep-mensaje {% if 'success' in message.tags %}rep-mensaje-exito{% elif 'warning' in message.tags %}rep-mensaje-alerta{% elif 'error' in message.tags %}rep-mensaje-error{% endif %}" role="alert">
+                <span>{{ message }}</span>
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+<div class="rep-grid">
+    <div class="rep-col">
+        <div class="panel-card">
+            <h5 class="rep-card-titulo">Capturar Solicitud</h5>
+
+            <form method="post" id="form-capturar-solicitud">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="capturar_solicitud">
+
+                <div class="campo">
+                    <label for="id_organizacion">Organización</label>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <select id="id_organizacion" name="organizacion" style="flex: 1;">
+                            {% for org in organizaciones_catalogo %}
+                            <option value="{{ org.Nombre }}" {% if organizacion == org.Nombre %}selected{% endif %}>{{ org.Nombre }}</option>
+                            {% empty %}
+                            <option value="{{ organizacion }}" selected>{{ organizacion }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="text" id="id_organizacion_otro" name="organizacion_otro" placeholder="Escribir nueva organización" style="flex: 1;">
+                    </div>
+                </div>
+
+                <div class="campo">
+                    <label for="id_alimento">Alimento (elige o escribe nuevo + unidad)</label>
+                    <div class="fila-alimento-compacta">
+                        <select id="id_alimento" name="alimento">
+                            {% for a in alimentos_catalogo %}
+                            <option value="{{ a.Etiqueta }}" data-max="{{ a.LimiteCoherente }}">{{ a.Etiqueta }}</option>
+                            {% empty %}
+                            <option value="Arroz (Kilos)" data-max="2000">Arroz (Kilos)</option>
+                            {% endfor %}
+                        </select>
+                        <input id="id_alimento_otro" type="text" name="alimento_otro" placeholder="Nuevo alimento">
+                        <select id="id_unidad_otra" name="unidad_otra" title="Unidad para alimento nuevo">
+                            <option value="Kilos">Kilos</option>
+                            <option value="Litros">Litros</option>
+                            <option value="Cajas">Cajas</option>
+                            <option value="Latas">Latas</option>
+                            <option value="Paquetes">Paq.</option>
+                            <option value="u.">u.</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="campo">
+                    <label for="id_cantidad">Cantidad (entero &gt; 0)</label>
+                    <input id="id_cantidad" type="number" name="cantidad" min="1" max="2000" step="1" required>
+                    <small id="rep_limite_info" class="ayuda-cantidad">Rango permitido: 1 a 2,000 unidades.</small>
+                </div>
+
+                <button type="submit" class="btn-principal" data-lock-submit>Registrar Solicitud</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="rep-col">
+        <div class="panel-card">
+            <h5 class="rep-card-titulo">Historial de Solicitudes</h5>
+            <p class="rep-card-subtitulo">Consulta el estado detallado de las entregas.</p>
+
+            <div class="tabla-contenedor tabla-scroll">
+                <table class="tabla-historial">
+                    <thead>
+                        <tr>
+                            <th>Folio</th>
+                            <th>Fecha</th>
+                            <th>Alimento</th>
+                            <th class="col-centro">Cant.</th>
+                            <th class="col-centro">Estatus</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sol in solicitudes %}
+                        <tr>
+                            <td class="folio-texto">#{{ sol.Folio }}</td>
+                            <td class="fecha-texto">{{ sol.Fecha }}</td>
+                            <td class="alimento-texto">{{ sol.Alimento }}</td>
+                            <td class="col-centro cant-texto">{{ sol.Cantidad }}</td>
+                            <td class="col-centro">
+                                {% if sol.Estado == 'Pendiente' %}
+                                    <span class="badge badge-pendiente">Pendiente</span>
+                                {% elif sol.Estado == 'Confirmada' or sol.Estado == 'Surtida' %}
+                                    <span class="badge badge-confirmada">{{ sol.Estado }}</span>
+                                {% elif sol.Estado == 'Denegada' or sol.Estado == 'Cancelada' %}
+                                    <span class="badge badge-denegada">{{ sol.Estado }}</span>
+                                {% else %}
+                                    <span class="badge badge-otro">{{ sol.Estado }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="col-centro tabla-vacia">Sin solicitudes registradas</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const selAlimento = document.getElementById('id_alimento');
+    const inpOtro = document.getElementById('id_alimento_otro');
+    const selUnidadOtra = document.getElementById('id_unidad_otra');
+    const inpCantidad = document.getElementById('id_cantidad');
+    const lblInfo = document.getElementById('rep_limite_info');
+
+    const limitesUnidad = {
+        'kilos': 2000,
+        'kilo': 2000,
+        'kg': 2000,
+        'litros': 2000,
+        'litro': 2000,
+        'lt': 2000,
+        'cajas': 1000,
+        'caja': 1000,
+        'paquetes': 1000,
+        'paquete': 1000,
+        'paq.': 1000,
+        'paq': 1000,
+        'latas': 3000,
+        'lata': 3000,
+        'u.': 3000,
+        'u': 3000,
+        'unidades': 3000,
+        'unidad': 3000
+    };
+
+    let avisoBloqueo = '';
+
+    function obtenerMaxActual() {
+        let maxVal = 5000;
+        if (inpOtro && inpOtro.value.trim() !== '') {
+            const unidad = (selUnidadOtra && selUnidadOtra.value ? selUnidadOtra.value : '').trim().toLowerCase();
+            maxVal = limitesUnidad[unidad] || 5000;
+        } else if (selAlimento && selAlimento.selectedOptions.length > 0) {
+            const optMax = parseInt(selAlimento.selectedOptions[0].dataset.max || '5000', 10);
+            if (!Number.isNaN(optMax) && optMax > 0) {
+                maxVal = optMax;
+            }
+        }
+        return maxVal;
+    }
+
+    function actualizarTexto() {
+        const maxVal = obtenerMaxActual();
+        if (!lblInfo) return;
+        if (avisoBloqueo) {
+            lblInfo.textContent = avisoBloqueo;
+            lblInfo.classList.add('bloqueo-activo');
+        } else {
+            lblInfo.textContent = 'Rango permitido: 1 a ' + maxVal.toLocaleString('en-US') + ' unidades.';
+            lblInfo.classList.remove('bloqueo-activo');
+        }
+    }
+
+    function aplicarLimiteAlTeclear(event) {
+        if (!inpCantidad) return;
+        const maxVal = obtenerMaxActual();
+        inpCantidad.min = '1';
+        inpCantidad.max = String(maxVal);
+        inpCantidad.step = '1';
+
+        const raw = String(inpCantidad.value || '');
+        const soloDigitos = raw.replace(/\D+/g, '');
+
+        if (raw !== soloDigitos) {
+            inpCantidad.value = soloDigitos;
+            avisoBloqueo = 'Solo se permiten números enteros de 1 a ' + maxVal.toLocaleString('en-US') + '.';
+            actualizarTexto();
+            return;
+        }
+
+        if (soloDigitos === '') {
+            if (event && event.type === 'change') {
+                avisoBloqueo = '';
+            }
+            actualizarTexto();
+            return;
+        }
+
+        const num = parseInt(soloDigitos, 10);
+        if (num > maxVal) {
+            inpCantidad.value = String(maxVal);
+            avisoBloqueo = 'Cantidad bloqueada: máximo permitido ' + maxVal.toLocaleString('en-US') + ' para esta selección.';
+        } else if (num <= 0) {
+            inpCantidad.value = '1';
+            avisoBloqueo = 'Cantidad bloqueada: el mínimo permitido es 1.';
+        } else {
+            avisoBloqueo = '';
+        }
+        actualizarTexto();
+    }
+
+    if (inpCantidad) {
+        inpCantidad.addEventListener('keydown', function (e) {
+            if (['-', '+', '.', 'e', 'E', ','].includes(e.key)) {
+                e.preventDefault();
+                const maxVal = obtenerMaxActual();
+                avisoBloqueo = 'Solo se permiten números enteros de 1 a ' + maxVal.toLocaleString('en-US') + '.';
+                actualizarTexto();
+            }
+        });
+        inpCantidad.addEventListener('input', aplicarLimiteAlTeclear);
+        inpCantidad.addEventListener('change', aplicarLimiteAlTeclear);
+    }
+
+    if (selAlimento) selAlimento.addEventListener('change', aplicarLimiteAlTeclear);
+    if (inpOtro) inpOtro.addEventListener('input', aplicarLimiteAlTeclear);
+    if (selUnidadOtra) selUnidadOtra.addEventListener('change', aplicarLimiteAlTeclear);
+    aplicarLimiteAlTeclear();
+
+    document.querySelectorAll('form').forEach(function (form) {
+        let enviado = false;
+        form.addEventListener('submit', function (e) {
+            if (enviado) {
+                e.preventDefault();
+                return;
+            }
+            if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+                return;
+            }
+            enviado = true;
+            const activo = document.activeElement;
+            if (activo && activo.tagName === 'BUTTON' && activo.form === form && activo.name) {
+                const oculto = document.createElement('input');
+                oculto.type = 'hidden';
+                oculto.name = activo.name;
+                oculto.value = activo.value || '';
+                form.appendChild(oculto);
+            }
+            form.querySelectorAll('button[type="submit"], button[data-lock-submit]').forEach(function (btn) {
+                btn.disabled = true;
+            });
+        });
+    });
+})();
+</script>
+{% endblock %}

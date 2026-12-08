@@ -1,0 +1,330 @@
+{% extends "core/base.html" %}
+{% block content %}
+<style>
+    .table-scroll {
+        max-height: 300px;
+        overflow-y: auto;
+        overflow-x: auto;
+        border-radius: 8px;
+    }
+
+    .table-scroll-auditoria {
+        max-height: 360px;
+    }
+
+    .table-scroll thead th {
+        position: sticky;
+        top: 0;
+        background-color: #ffffff;
+        z-index: 2;
+        box-shadow: inset 0 -1px 0 #dee2e6;
+    }
+
+    .nowrap-code {
+        white-space: nowrap;
+    }
+</style>
+
+<div class="alert alert-success border-0 shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+        <h4 class="alert-heading fw-bold mb-1">Panel de Administrador</h4>
+        <p class="mb-0">Bienvenido, {{ nombre }}. Gestiona catálogos con datos cifrados, revisa permisos, vigencia de lotes y auditoría.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'admin_rank' %}" class="btn btn-success btn-sm fw-semibold"> Rank </a>
+        
+    </div>
+</div>
+
+<div class="row g-3 mt-2">
+    <!-- ALTA DE DONANTE -->
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 h-100 p-3">
+            <h5 class="text-success fw-bold">Catálogo: Donantes</h5>
+            <p class="text-muted small">El identificador fiscal se almacena cifrado en SQL Server (AES-256 / VARBINARY).</p>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="agregar_donante">
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Nombre</label>
+                    <input type="text" name="nombre_donante" class="form-control form-control-sm" placeholder="Ej. Central de Abastos" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Correo</label>
+                    <input type="email" name="correo_donante" class="form-control form-control-sm" placeholder="contacto@donante.mx" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">RFC / Identificador Fiscal</label>
+                    <input type="text" name="rfc_donante" class="form-control form-control-sm" placeholder="Ej. XAXX010101000">
+                </div>
+                <button type="submit" class="btn btn-success btn-sm w-100">Agregar Donante</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ALTA DE ALIMENTO -->
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 h-100 p-3">
+            <h5 class="text-success fw-bold">Catálogo: Alimentos</h5>
+            <p class="text-muted small">Define alimentos y su unidad base de inventario.</p>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="agregar_alimento">
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Nombre del alimento</label>
+                    <input type="text" name="nombre_alimento" class="form-control form-control-sm" placeholder="Ej. Aceite Vegetal" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Unidad</label>
+                    <input type="text" name="unidad_alimento" class="form-control form-control-sm" placeholder="Ej. L o kg" required>
+                </div>
+                <button type="submit" class="btn btn-success btn-sm w-100">Agregar Alimento</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ALTA DE ORGANIZACIÓN -->
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 h-100 p-3">
+            <h5 class="text-success fw-bold">Catálogo: Organizaciones</h5>
+            <p class="text-muted small">Registra organizaciones beneficiarias con documento cifrado.</p>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="agregar_organizacion">
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Nombre</label>
+                    <input type="text" name="nombre_org" class="form-control form-control-sm" placeholder="Ej. Comedor La Paz" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Zona</label>
+                    <input type="text" name="zona_org" class="form-control form-control-sm" placeholder="Ej. Sur" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Documento / Folio Legal</label>
+                    <input type="text" name="doc_org" class="form-control form-control-sm" placeholder="Ej. DOC-2026-8899">
+                </div>
+                <button type="submit" class="btn btn-success btn-sm w-100">Agregar Organización</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- TABLAS DE CATÁLOGOS -->
+<div class="row g-3 mt-3">
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 p-3 h-100">
+            <h6 class="fw-bold text-success mb-2">Donantes registrados</h6>
+            <div class="table-responsive table-scroll">
+                <table class="table table-sm table-striped align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nombre</th>
+                            <th>Correo</th>
+                            <th class="nowrap-code">Identificador (Cifrado)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in donantes %}
+                        <tr>
+                            <td>{{ d.IdDonante }}</td>
+                            <td>{{ d.Nombre }}</td>
+                            <td>{{ d.Correo }}</td>
+                            <td class="nowrap-code"><code class="small">{{ d.IdentificadorFiscalCifrado }}</code></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 p-3 h-100">
+            <h6 class="fw-bold text-success mb-2">Organizaciones registradas</h6>
+            <div class="table-responsive table-scroll">
+                <table class="table table-sm table-striped align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Organización</th>
+                            <th>Zona</th>
+                            <th class="nowrap-code">Documento (Cifrado)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for o in organizaciones %}
+                        <tr>
+                            <td>{{ o.IdOrganizacion }}</td>
+                            <td>{{ o.Nombre }}</td>
+                            <td>{{ o.Zona }}</td>
+                            <td class="nowrap-code"><code class="small">{{ o.DocumentoCifrado }}</code></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TABLA DE ALIMENTOS -->
+<div class="card shadow-sm border-0 p-3 mt-3">
+    <h6 class="fw-bold text-success mb-2">Alimentos registrados</h6>
+    <div class="table-responsive table-scroll">
+        <table class="table table-sm table-striped align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Alimento</th>
+                    <th>Unidad</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in alimentos %}
+                <tr>
+                    <td>{{ a.IdAlimento }}</td>
+                    <td>{{ a.Nombre }}</td>
+                    <td>{{ a.Unidad }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3" class="text-muted text-center">Sin alimentos registrados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- VIGENCIA DE LOTES Y TRAZABILIDAD DE SALIDAS -->
+<div class="row g-3 mt-3">
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 p-3 h-100">
+            <h6 class="fw-bold text-success mb-2">Vigencia de Lotes (Clasificación por caducidad)</h6>
+            <div class="table-responsive table-scroll">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Lote</th>
+                            <th>Alimento</th>
+                            <th>Caducidad</th>
+                            <th>Existencia</th>
+                            <th>Vigencia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for l in lotes_vigencia %}
+                        <tr>
+                            <td>#{{ l.IdLote }}</td>
+                            <td>{{ l.Alimento }}</td>
+                            <td>{{ l.Caducidad }}</td>
+                            <td>{{ l.Existencia }}</td>
+                            <td class="nowrap-code">
+                                {% if l.Vigencia == 'Vigente' %}
+                                    <span class="badge bg-success">Vigente</span>
+                                {% elif l.Vigencia == 'Por vencer' %}
+                                    <span class="badge bg-warning text-dark">Por vencer ({{ l.DiasRestantes }}d)</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Vencido</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="text-muted text-center">Sin lotes cargados.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 p-3 h-100">
+            <h6 class="fw-bold text-success mb-2">Trazabilidad de Salidas (Folio → Lote → Donante)</h6>
+            <div class="table-responsive table-scroll">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Folio</th>
+                            <th>Organización</th>
+                            <th>Lote / Donante</th>
+                            <th>Cant.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in salidas %}
+                        <tr>
+                            <td>#{{ s.Folio }}</td>
+                            <td>{{ s.Organizacion }}</td>
+                            <td>Lote #{{ s.IdLote }} — {{ s.Donante }}</td>
+                            <td>{{ s.CantidadSurtida }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-muted text-center">Aún no hay salidas confirmadas en la base de datos.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BITÁCORA DE AUDITORÍA -->
+<div class="card shadow-sm border-0 p-3 mt-3">
+    <h6 class="fw-bold text-success mb-2">Bitácora de Auditoría (Sin datos sensibles en claro)</h6>
+    <div class="table-responsive table-scroll table-scroll-auditoria">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Fecha</th>
+                    <th>Entidad</th>
+                    <th>Operación</th>
+                    <th>Usuario</th>
+                    <th>Detalle</th>
+                    <th>Anterior</th>
+                    <th>Nuevo</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in auditoria %}
+                <tr>
+                    <td class="nowrap-code">{{ a.Fecha }}</td>
+                    <td>{{ a.Entidad }}</td>
+                    <td><span class="badge bg-secondary">{{ a.Operacion }}</span></td>
+                    <td>{{ a.Usuario }}</td>
+                    <td>{{ a.Detalle }}</td>
+                    <td><small class="text-muted">{{ a.Anterior }}</small></td>
+                    <td><small>{{ a.Nuevo }}</small></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- CONTROL DE PERMISOS POR ROL -->
+<div class="card shadow-sm border-0 p-3 mt-3">
+    <h6 class="fw-bold text-success mb-2">Control de Permisos y Roles</h6>
+    <div class="table-responsive table-scroll">
+        <table class="table table-sm table-striped align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Rol</th>
+                    <th>Usuario Asignado</th>
+                    <th>Operaciones permitidas</th>
+                    <th>Restricción de acceso</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in permisos_roles %}
+                <tr>
+                    <td class="fw-semibold">{{ p.Rol }}</td>
+                    <td>{{ p.UsuarioEjemplo }}</td>
+                    <td>{{ p.Alcance }}</td>
+                    <td class="text-muted small">{{ p.Restriccion }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

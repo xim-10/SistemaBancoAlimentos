@@ -1,0 +1,424 @@
+{% extends "core/base.html" %}
+
+{% block title %}Panel de Almacenista - Banco de Alimentos{% endblock %}
+
+{% block content %}
+<style>
+    .tabla-scroll {
+        max-height: 320px;
+        overflow-y: auto;
+        overflow-x: auto;
+        border-radius: 10px;
+    }
+
+    .tabla-scroll thead th {
+        position: sticky;
+        top: 0;
+        background-color: #f3eef8;
+        z-index: 2;
+    }
+
+    .rep-mensaje-exito {
+        background-color: #e8f7ee;
+        border-color: #b7e4c7;
+        color: #1b4332;
+    }
+
+    .rep-mensaje-alerta {
+        background-color: #fff8e6;
+        border-color: #ffe08a;
+        color: #664d03;
+    }
+
+    .fila-alimento-compacta {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .fila-alimento-compacta select[name="alimento"] {
+        flex: 1.3;
+        min-width: 0;
+    }
+
+    .fila-alimento-compacta input[name="alimento_otro"] {
+        flex: 1.2;
+        min-width: 0;
+    }
+
+    .fila-alimento-compacta select[name="unidad_otra"] {
+        flex: 0 0 88px;
+        width: 88px;
+        padding-left: 8px;
+        padding-right: 6px;
+    }
+
+    .ayuda-cantidad {
+        display: block;
+        margin-top: 5px;
+        font-size: 0.82rem;
+        color: #5a4b73;
+    }
+
+    .ayuda-cantidad.bloqueo-activo {
+        color: #842029;
+        font-weight: 600;
+    }
+</style>
+
+<div class="rep-banner">
+    <div>
+        <h2 class="rep-titulo">Panel de Almacenista</h2>
+        <p class="rep-bienvenida">Bienvenido, {{ nombre }}. Controla la recepción de lotes y la ejecución de salidas.</p>
+    </div>
+</div>
+
+{% if messages %}
+<div class="rep-mensajes">
+    {% for message in messages %}
+    <div class="rep-mensaje {% if 'success' in message.tags %}rep-mensaje-exito{% elif 'warning' in message.tags %}rep-mensaje-alerta{% endif %}" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="rep-grid">
+    <!-- Recibir Lotes -->
+    <div class="rep-col">
+        <div class="panel-card">
+            <h3 class="rep-card-titulo">Recibir Lotes</h3>
+            <p class="rep-card-subtitulo">Registrar entradas</p>
+
+            <form method="post" id="form-recibir-lote">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="recibir_lote">
+
+                <div class="campo">
+                    <label>Donante (elige o escribe uno nuevo al lado)</label>
+                    <div class="campo-fila">
+                        <select name="donante">
+                            {% for d in donantes_catalogo %}
+                            <option value="{{ d.Nombre }}">{{ d.Nombre }}</option>
+                            {% empty %}
+                            <option value="Supermercados del Centro">Supermercados del Centro</option>
+                            {% endfor %}
+                        </select>
+                        <input type="text" name="donante_otro" placeholder="Escribir nuevo donante">
+                    </div>
+                </div>
+
+                <div class="campo">
+                    <label>Alimento (elige o escribe nuevo + unidad)</label>
+                    <div class="fila-alimento-compacta">
+                        <select id="almacen_alimento" name="alimento">
+                            {% for a in alimentos_catalogo %}
+                            <option value="{{ a.Etiqueta }}" data-max="{{ a.LimiteCoherente }}">{{ a.Etiqueta }}</option>
+                            {% empty %}
+                            <option value="Arroz (Kilos)" data-max="2000">Arroz (Kilos)</option>
+                            {% endfor %}
+                        </select>
+                        <input id="almacen_alimento_otro" type="text" name="alimento_otro" placeholder="Nuevo alimento">
+                        <select id="almacen_unidad_otra" name="unidad_otra" title="Unidad para alimento nuevo">
+                            <option value="Kilos">Kilos</option>
+                            <option value="Litros">Litros</option>
+                            <option value="Cajas">Cajas</option>
+                            <option value="Latas">Latas</option>
+                            <option value="Paquetes">Paq.</option>
+                            <option value="u.">u.</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="campo-fila">
+                    <div class="campo">
+                        <label for="id_cantidad">Cantidad (entero &gt; 0)</label>
+                        <input id="id_cantidad" type="number" name="cantidad" min="1" max="2000" step="1" required>
+                        <small id="almacen_limite_info" class="ayuda-cantidad">Rango permitido: 1 a 2,000 unidades.</small>
+                    </div>
+                    <div class="campo">
+                        <label for="id_caducidad">Fecha de Caducidad</label>
+                        <input id="id_caducidad" type="text" name="caducidad" required placeholder="AAAA-MM-DD" pattern="\d{4}-\d{2}-\d{2}">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-principal" data-lock-submit>Registrar Entrada de Lote</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Confirmar Salidas (FIFO) -->
+    <div class="rep-col">
+        <div class="panel-card">
+            <h3 class="rep-card-titulo">Confirmar Salidas</h3>
+            <p class="rep-card-subtitulo">Procesa las solicitudes pendientes.</p>
+
+            <div class="tabla-contenedor tabla-scroll">
+                <table class="tabla-historial">
+                    <thead>
+                        <tr>
+                            <th>Folio</th>
+                            <th>Organización</th>
+                            <th>Alimento</th>
+                            <th class="col-centro">Cant.</th>
+                            <th class="col-centro">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sol in solicitudes %}
+                        <tr>
+                            <td class="folio-texto">#{{ sol.Folio }}</td>
+                            <td class="alimento-texto">{{ sol.Organizacion }}</td>
+                            <td class="alimento-texto">{{ sol.Alimento }}</td>
+                            <td class="col-centro cant-texto">{{ sol.Cantidad }}</td>
+                            <td class="col-centro">
+                                {% if sol.Estado == 'Pendiente' %}
+                                <form method="post" class="form-acciones-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="id_solicitud" value="{{ sol.IdSolicitud }}">
+                                    <button type="submit" name="accion" value="confirmar_salida" class="btn-accion-confirmar" data-lock-submit>Confirmar</button>
+                                    <button type="submit" name="accion" value="denegar_solicitud" class="btn-accion-denegar" data-lock-submit>Denegar</button>
+                                </form>
+                                {% elif sol.Estado == 'Confirmada' or sol.Estado == 'Surtida' %}
+                                <span class="badge badge-confirmada">{{ sol.Estado }}</span>
+                                {% elif sol.Estado == 'Denegada' or sol.Estado == 'Cancelada' %}
+                                <span class="badge badge-denegada">{{ sol.Estado }}</span>
+                                {% else %}
+                                <span class="badge badge-otro">{{ sol.Estado }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="tabla-vacia">No hay solicitudes pendientes por procesar.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="rep-grid">
+    <!-- Inventario por Lote -->
+    <div class="rep-col">
+        <div class="panel-card">
+            <h3 class="rep-card-titulo">Inventario por Lote</h3>
+            <div class="tabla-contenedor tabla-scroll">
+                <table class="tabla-historial">
+                    <thead>
+                        <tr>
+                            <th>IdLote</th>
+                            <th>Alimento</th>
+                            <th>Donante</th>
+                            <th>Caducidad</th>
+                            <th class="col-centro">Existencia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for lote in lotes %}
+                        <tr class="{% if lote.Existencia == 0 %}fila-agotada{% endif %}">
+                            <td class="folio-texto">#{{ lote.IdLote }}</td>
+                            <td class="alimento-texto">{{ lote.Alimento }}</td>
+                            <td class="alimento-texto">{{ lote.Donante }}</td>
+                            <td class="fecha-texto">{{ lote.Caducidad }}</td>
+                            <td class="col-centro">
+                                {% if lote.Existencia > 0 %}
+                                <span class="badge badge-confirmada">{{ lote.Existencia }}</span>
+                                {% else %}
+                                <span class="badge badge-otro">Agotado (0)</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="tabla-vacia">No hay lotes registrados en inventario.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Trazabilidad de Salidas -->
+    <div class="rep-col">
+        <div class="panel-card">
+            <h3 class="rep-card-titulo">Trazabilidad de Salidas</h3>
+            {% if salidas %}
+            <div class="tabla-contenedor tabla-scroll">
+                <table class="tabla-historial">
+                    <thead>
+                        <tr>
+                            <th>Folio</th>
+                            <th>Organización</th>
+                            <th>Alimento</th>
+                            <th>Lote</th>
+                            <th>Donante</th>
+                            <th>Caducidad</th>
+                            <th class="col-centro">Cantidad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in salidas %}
+                        <tr>
+                            <td class="folio-texto">#{{ s.Folio }}</td>
+                            <td class="alimento-texto">{{ s.Organizacion }}</td>
+                            <td class="alimento-texto">{{ s.Alimento }}</td>
+                            <td class="folio-texto">#{{ s.IdLote }}</td>
+                            <td class="alimento-texto">{{ s.Donante }}</td>
+                            <td class="fecha-texto">{{ s.Caducidad }}</td>
+                            <td class="col-centro cant-texto">{{ s.CantidadSurtida }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="tabla-vacia">Aún no se han ejecutado salidas en la base de datos.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const selAlimento = document.getElementById('almacen_alimento');
+    const inpOtro = document.getElementById('almacen_alimento_otro');
+    const selUnidadOtra = document.getElementById('almacen_unidad_otra');
+    const inpCantidad = document.getElementById('id_cantidad');
+    const lblInfo = document.getElementById('almacen_limite_info');
+
+    const limitesUnidad = {
+        'kilos': 2000,
+        'kilo': 2000,
+        'kg': 2000,
+        'litros': 2000,
+        'litro': 2000,
+        'lt': 2000,
+        'cajas': 1000,
+        'caja': 1000,
+        'paquetes': 1000,
+        'paquete': 1000,
+        'paq.': 1000,
+        'paq': 1000,
+        'latas': 3000,
+        'lata': 3000,
+        'u.': 3000,
+        'u': 3000,
+        'unidades': 3000,
+        'unidad': 3000
+    };
+
+    let avisoBloqueo = '';
+
+    function obtenerMaxActual() {
+        let maxVal = 5000;
+        if (inpOtro && inpOtro.value.trim() !== '') {
+            const unidad = (selUnidadOtra && selUnidadOtra.value ? selUnidadOtra.value : '').trim().toLowerCase();
+            maxVal = limitesUnidad[unidad] || 5000;
+        } else if (selAlimento && selAlimento.selectedOptions.length > 0) {
+            const optMax = parseInt(selAlimento.selectedOptions[0].dataset.max || '5000', 10);
+            if (!Number.isNaN(optMax) && optMax > 0) {
+                maxVal = optMax;
+            }
+        }
+        return maxVal;
+    }
+
+    function actualizarTexto() {
+        const maxVal = obtenerMaxActual();
+        if (!lblInfo) return;
+        if (avisoBloqueo) {
+            lblInfo.textContent = avisoBloqueo;
+            lblInfo.classList.add('bloqueo-activo');
+        } else {
+            lblInfo.textContent = 'Rango permitido: 1 a ' + maxVal.toLocaleString('en-US') + ' unidades.';
+            lblInfo.classList.remove('bloqueo-activo');
+        }
+    }
+
+    function aplicarLimiteAlTeclear(event) {
+        if (!inpCantidad) return;
+        const maxVal = obtenerMaxActual();
+        inpCantidad.min = '1';
+        inpCantidad.max = String(maxVal);
+        inpCantidad.step = '1';
+
+        const raw = String(inpCantidad.value || '');
+        const soloDigitos = raw.replace(/\D+/g, '');
+
+        if (raw !== soloDigitos) {
+            inpCantidad.value = soloDigitos;
+            avisoBloqueo = 'Solo se permiten números enteros de 1 a ' + maxVal.toLocaleString('en-US') + '.';
+            actualizarTexto();
+            return;
+        }
+
+        if (soloDigitos === '') {
+            if (event && event.type === 'change') {
+                avisoBloqueo = '';
+            }
+            actualizarTexto();
+            return;
+        }
+
+        const num = parseInt(soloDigitos, 10);
+        if (num > maxVal) {
+            inpCantidad.value = String(maxVal);
+            avisoBloqueo = 'Cantidad bloqueada: máximo permitido ' + maxVal.toLocaleString('en-US') + ' para esta selección.';
+        } else if (num <= 0) {
+            inpCantidad.value = '1';
+            avisoBloqueo = 'Cantidad bloqueada: el mínimo permitido es 1.';
+        } else {
+            avisoBloqueo = '';
+        }
+        actualizarTexto();
+    }
+
+    if (inpCantidad) {
+        inpCantidad.addEventListener('keydown', function (e) {
+            if (['-', '+', '.', 'e', 'E', ','].includes(e.key)) {
+                e.preventDefault();
+                const maxVal = obtenerMaxActual();
+                avisoBloqueo = 'Solo se permiten números enteros de 1 a ' + maxVal.toLocaleString('en-US') + '.';
+                actualizarTexto();
+            }
+        });
+        inpCantidad.addEventListener('input', aplicarLimiteAlTeclear);
+        inpCantidad.addEventListener('change', aplicarLimiteAlTeclear);
+    }
+
+    if (selAlimento) selAlimento.addEventListener('change', aplicarLimiteAlTeclear);
+    if (inpOtro) inpOtro.addEventListener('input', aplicarLimiteAlTeclear);
+    if (selUnidadOtra) selUnidadOtra.addEventListener('change', aplicarLimiteAlTeclear);
+    aplicarLimiteAlTeclear();
+
+    document.querySelectorAll('form').forEach(function (form) {
+        let enviado = false;
+        form.addEventListener('submit', function (e) {
+            if (enviado) {
+                e.preventDefault();
+                return;
+            }
+            if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+                return;
+            }
+            enviado = true;
+            const activo = document.activeElement;
+            if (activo && activo.tagName === 'BUTTON' && activo.form === form && activo.name) {
+                const oculto = document.createElement('input');
+                oculto.type = 'hidden';
+                oculto.name = activo.name;
+                oculto.value = activo.value || '';
+                form.appendChild(oculto);
+            }
+            form.querySelectorAll('button[type="submit"], button[data-lock-submit]').forEach(function (btn) {
+                btn.disabled = true;
+            });
+        });
+    });
+})();
+</script>
+{% endblock %}
